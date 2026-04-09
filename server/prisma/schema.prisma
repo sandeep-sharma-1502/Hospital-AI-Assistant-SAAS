@@ -1,0 +1,952 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider   = "prisma-client-js"
+  output     = "../src/generated/prisma"
+  engineType = "library"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Department {
+  id Int @id @default(autoincrement())
+
+  name        String  @unique
+  slug        String  @unique
+  code        String  @unique
+  description String?
+
+  displayOrder Int @default(0)
+
+  isActive  Boolean   @default(true)
+  deletedAt DateTime?
+
+  doctors Doctor[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([isActive])
+  @@index([displayOrder])
+}
+
+model Doctor {
+  id Int @id @default(autoincrement())
+
+  name String
+  slug String @unique
+
+  departmentId Int
+  department   Department @relation(fields: [departmentId], references: [id])
+
+  specialization String?
+  qualification  String?
+
+  experienceYears Int?
+
+  consultationFee Float?
+
+  slotDuration Int @default(15)
+
+  maxPatientsPerDay Int?
+
+  bio String?
+
+  profileImage String?
+
+  email String?
+  phone String?
+
+  licenseNumber String?
+
+  rating      Float? @default(0)
+  reviewCount Int    @default(0)
+
+  supportsVideoConsult Boolean @default(false)
+
+  isAvailable Boolean @default(true)
+  isActive    Boolean @default(true)
+
+  deletedAt DateTime?
+
+  schedules    Schedule[]
+  appointments Appointment[]
+  slots        Slot[]
+
+  doctorLeaves DoctorLeave[]
+  doctorBlocks DoctorBlock[]
+  sessions     Session[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([departmentId])
+  @@index([isActive])
+  @@index([name])
+}
+
+model Schedule {
+  id Int @id @default(autoincrement())
+
+  doctorId Int
+  doctor   Doctor @relation(fields: [doctorId], references: [id])
+
+  dayOfWeek Int
+
+  startTime Int // minutes from midnight
+  endTime   Int
+
+  lunchStart Int?
+  lunchEnd   Int?
+
+  slotDuration Int?
+
+  maxPatients Int?
+
+  allowBooking Boolean @default(true)
+
+  supportsOnline Boolean @default(false)
+
+  notes String?
+
+  validFrom DateTime?
+  validTo   DateTime?
+
+  isActive Boolean @default(true)
+
+  deletedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([doctorId, dayOfWeek])
+  @@index([doctorId])
+  @@index([isActive])
+}
+
+model DoctorLeave {
+  id Int @id @default(autoincrement())
+
+  doctorId Int
+  doctor   Doctor @relation(fields: [doctorId], references: [id])
+
+  startDate DateTime
+  endDate   DateTime
+
+  isFullDay Boolean @default(true)
+
+  startTime Int?
+  endTime   Int?
+
+  leaveType LeaveType?
+
+  reason String?
+
+  status LeaveStatus @default(APPROVED)
+
+  approvedBy Int?
+  approvedAt DateTime?
+
+  adminNotes String?
+
+  affectsAppointments Boolean @default(true)
+
+  deletedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([doctorId])
+  @@index([startDate])
+  @@index([endDate])
+}
+
+enum LeaveType {
+  VACATION
+  SICK
+  CONFERENCE
+  EMERGENCY
+  PERSONAL
+}
+
+enum LeaveStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+model DoctorBlock {
+  id Int @id @default(autoincrement())
+
+  doctorId Int
+  doctor   Doctor @relation(fields: [doctorId], references: [id])
+
+  date DateTime
+
+  startTime Int
+  endTime   Int
+
+  isFullDay Boolean @default(false)
+
+  blockType BlockType?
+
+  reason String?
+  notes  String?
+
+  affectsAppointments Boolean @default(true)
+
+  status BlockStatus @default(ACTIVE)
+
+  approvedBy Int?
+  approvedAt DateTime?
+
+  createdBy Int?
+
+  deletedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([doctorId])
+  @@index([date])
+}
+
+enum BlockType {
+  MEETING
+  SURGERY
+  ADMIN
+  PERSONAL
+  EMERGENCY
+}
+
+enum BlockStatus {
+  ACTIVE
+  CANCELLED
+}
+
+model Slot {
+  id Int @id @default(autoincrement())
+
+  doctorId Int
+  doctor   Doctor @relation(fields: [doctorId], references: [id])
+
+  date DateTime
+
+  startTime Int
+  endTime   Int
+
+  duration Int
+
+  status SlotStatus @default(AVAILABLE)
+
+  appointment Appointment?
+
+  reservedUntil DateTime?
+
+  source SlotSource @default(SCHEDULE)
+
+  consultationType ConsultationType @default(IN_PERSON)
+
+  createdBy Int?
+  updatedBy Int?
+
+  deletedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([doctorId, date, startTime])
+  @@index([doctorId])
+  @@index([date])
+  @@index([status])
+}
+
+enum SlotStatus {
+  AVAILABLE
+  RESERVED
+  BOOKED
+  BLOCKED
+  CANCELLED
+}
+
+enum SlotSource {
+  SCHEDULE
+  MANUAL
+  OVERRIDE
+}
+
+model Appointment {
+  id Int @id @default(autoincrement())
+
+  doctorId Int
+  doctor   Doctor @relation(fields: [doctorId], references: [id])
+
+  slotId Int
+  slot   Slot @relation(fields: [slotId], references: [id])
+
+  patientId Int
+  patient   Patient @relation(fields: [patientId], references: [id])
+
+  sessions Session[]
+
+  date DateTime
+
+  startTime Int
+  endTime   Int
+
+  status AppointmentStatus @default(PENDING)
+
+  bookedBy BookingSource
+
+  consultationType ConsultationType @default(IN_PERSON)
+
+  notes String?
+
+  cancellationReason String?
+  cancelledBy        Int?
+  cancelledAt        DateTime?
+
+  rescheduledFromId Int?
+
+  paymentStatus PaymentStatus?
+  paymentAmount Float?
+
+  payment Payment?
+
+  aiSessionId String?
+
+  deletedAt DateTime?
+
+  createdBy Int?
+  updatedBy Int?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([slotId])
+  @@index([doctorId])
+  @@index([patientId])
+  @@index([date])
+  @@index([status])
+}
+
+enum AppointmentStatus {
+  PENDING
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+enum BookingSource {
+  ADMIN
+  PATIENT
+  AI
+  SYSTEM
+}
+
+enum ConsultationType {
+  IN_PERSON
+  VIDEO
+  PHONE
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  REFUNDED
+}
+
+model Patient {
+  id Int @id @default(autoincrement())
+
+  patientCode String @unique
+
+  name  String
+  phone String  @unique
+  email String?
+
+  gender      Gender?
+  dateOfBirth DateTime?
+
+  bloodGroup BloodGroup?
+
+  address String?
+
+  emergencyContactName  String?
+  emergencyContactPhone String?
+
+  profileImage String?
+
+  medicalNotes String?
+  adminNotes   String?
+
+  insuranceProvider String?
+  insuranceNumber   String?
+
+  consentGiven Boolean   @default(true)
+  consentAt    DateTime?
+
+  deletedAt DateTime?
+
+  appointments Appointment[]
+  sessions     Session[]
+  payments     Payment[]
+
+  createdBy Int?
+  updatedBy Int?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([phone])
+  @@index([email])
+  @@index([name])
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum BloodGroup {
+  A_POS
+  A_NEG
+  B_POS
+  B_NEG
+  AB_POS
+  AB_NEG
+  O_POS
+  O_NEG
+}
+
+model Session {
+  id String @id
+
+  patientId Int?
+  patient   Patient? @relation(fields: [patientId], references: [id])
+
+  doctorId Int?
+  doctor   Doctor? @relation(fields: [doctorId], references: [id])
+
+  appointmentId Int?
+  appointment   Appointment? @relation(fields: [appointmentId], references: [id])
+
+  status SessionStatus @default(ACTIVE)
+
+  type   SessionType
+  source SessionSource
+
+  language String?
+
+  aiModel String?
+
+  promptTokens     Int?
+  completionTokens Int?
+  totalTokens      Int?
+
+  summary String?
+
+  startedAt DateTime
+  endedAt   DateTime?
+
+  durationSec Int?
+
+  rating   Int?
+  feedback String?
+
+  errorMessage String?
+
+  ipAddress String?
+  userAgent String?
+
+  isFlagged Boolean @default(false)
+
+  deletedAt DateTime?
+
+  logs InteractionLog[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([patientId])
+  @@index([status])
+  @@index([startedAt])
+}
+
+enum SessionStatus {
+  ACTIVE
+  COMPLETED
+  FAILED
+}
+
+enum SessionType {
+  VOICE
+  CHAT
+  WEB
+  PHONE
+}
+
+enum SessionSource {
+  WEBSITE
+  MOBILE
+  PHONE
+  ADMIN
+}
+
+model InteractionLog {
+  id Int @id @default(autoincrement())
+
+  sessionId String
+  session   Session @relation(fields: [sessionId], references: [id])
+
+  sequence Int
+
+  role MessageRole
+  type MessageType
+
+  message String
+
+  toolName String?
+
+  promptTokens     Int?
+  completionTokens Int?
+  totalTokens      Int?
+
+  latencyMs Int?
+
+  language String?
+
+  errorMessage String?
+
+  isFlagged Boolean @default(false)
+
+  isModerated      Boolean @default(false)
+  moderationReason String?
+
+  metadata Json?
+
+  channel String?
+
+  deletedAt DateTime?
+
+  createdAt DateTime @default(now())
+
+  @@index([sessionId])
+  @@index([createdAt])
+  @@index([isFlagged])
+}
+
+enum MessageRole {
+  USER
+  ASSISTANT
+  SYSTEM
+  TOOL
+}
+
+enum MessageType {
+  TEXT
+  TOOL_CALL
+  TOOL_RESPONSE
+  SYSTEM
+  ERROR
+}
+
+model Notification {
+  id Int @id @default(autoincrement())
+
+  userType NotificationUserType
+  userId   Int?
+
+  title   String
+  message String
+
+  type NotificationType
+
+  channel NotificationChannel @default(IN_APP)
+
+  status NotificationStatus @default(PENDING)
+
+  priority NotificationPriority @default(NORMAL)
+
+  isRead Boolean   @default(false)
+  readAt DateTime?
+
+  scheduledAt DateTime?
+  sentAt      DateTime?
+
+  expiresAt DateTime?
+
+  actionUrl String?
+
+  entityType String?
+  entityId   Int?
+
+  retryCount Int @default(0)
+
+  metadata Json?
+
+  deletedAt DateTime?
+
+  createdBy Int?
+
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([status])
+  @@index([createdAt])
+  @@index([userId, isRead])
+}
+
+enum NotificationUserType {
+  ADMIN
+  PATIENT
+}
+
+enum NotificationType {
+  APPOINTMENT_BOOKED
+  APPOINTMENT_CANCELLED
+  APPOINTMENT_REMINDER
+  APPOINTMENT_RESCHEDULED
+
+  DOCTOR_LEAVE_REQUEST
+  DOCTOR_LEAVE_APPROVED
+  DOCTOR_LEAVE_REJECTED
+
+  SYSTEM_ALERT
+}
+
+enum NotificationChannel {
+  IN_APP
+  EMAIL
+  SMS
+  PUSH
+}
+
+enum NotificationStatus {
+  PENDING
+  SENT
+  DELIVERED
+  FAILED
+}
+
+enum NotificationPriority {
+  LOW
+  NORMAL
+  HIGH
+  CRITICAL
+}
+
+model AdminUser {
+  id Int @id @default(autoincrement())
+
+  name     String
+  email    String  @unique
+  username String? @unique
+
+  passwordHash String
+
+  role AdminRole
+
+  phone     String?
+  avatarUrl String?
+
+  status AdminStatus @default(ACTIVE)
+
+  isActive Boolean @default(true)
+
+  emailVerified   Boolean   @default(false)
+  emailVerifiedAt DateTime?
+
+  lastLoginAt DateTime?
+  lastLoginIp String?
+
+  lastActivityAt DateTime?
+
+  twoFactorEnabled Boolean @default(false)
+  twoFactorSecret  String?
+
+  failedLoginAttempts Int       @default(0)
+  lockedUntil         DateTime?
+
+  passwordChangedAt DateTime?
+
+  tokenVersion Int @default(0)
+
+  authProvider AuthProvider @default(LOCAL)
+
+  passwordResetToken   String?
+  passwordResetExpires DateTime?
+
+  verifyOtp         String?  @default("")
+  verifyOtpExpireAt BigInt   @default(0)
+  resetOtp          String?  @default("")
+  resetOtpExpireAt  BigInt   @default(0)
+
+  allowedIpRanges Json?
+
+  deletedAt DateTime?
+
+  createdBy Int?
+  updatedBy Int?
+
+  auditLogs AuditLog[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([email])
+  @@index([role])
+  @@index([isActive])
+}
+
+enum AdminRole {
+  SUPER_ADMIN
+  STAFF
+}
+
+enum AdminStatus {
+  ACTIVE
+  SUSPENDED
+  LOCKED
+}
+
+enum AuthProvider {
+  LOCAL
+  GOOGLE
+  MICROSOFT
+  SSO
+}
+
+model DeviceToken {
+  id Int @id @default(autoincrement())
+
+  userType DeviceUserType
+  userId   Int?
+
+  token String @unique
+
+  platform DevicePlatform
+  provider PushProvider
+
+  deviceName  String?
+  deviceModel String?
+  osVersion   String?
+  appVersion  String?
+
+  notificationsEnabled Boolean @default(true)
+
+  isActive Boolean @default(true)
+
+  lastActiveAt DateTime?
+
+  ipAddress String?
+  country   String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+}
+
+enum DeviceUserType {
+  ADMIN
+  PATIENT
+}
+
+enum DevicePlatform {
+  ANDROID
+  IOS
+  WEB
+}
+
+enum PushProvider {
+  FCM
+  APNS
+}
+
+model AuditLog {
+  id Int @id @default(autoincrement())
+
+  adminId Int
+  admin   AdminUser @relation(fields: [adminId], references: [id])
+
+  action AuditAction
+
+  entity   AuditEntity
+  entityId Int?
+
+  oldValues Json?
+  newValues Json?
+
+  metadata Json?
+
+  ipAddress String?
+  userAgent String?
+
+  requestId String?
+
+  severity AuditSeverity @default(INFO)
+
+  createdAt DateTime @default(now())
+
+  @@index([adminId])
+  @@index([entity])
+  @@index([createdAt])
+}
+
+enum AuditAction {
+  CREATE
+  UPDATE
+  DELETE
+  LOGIN
+  LOGOUT
+  APPROVE
+  REJECT
+}
+
+enum AuditEntity {
+  DOCTOR
+  PATIENT
+  APPOINTMENT
+  SCHEDULE
+  SYSTEM_SETTING
+}
+
+enum AuditSeverity {
+  INFO
+  WARNING
+  CRITICAL
+}
+
+model SystemSetting {
+  id Int @id @default(autoincrement())
+
+  key String @unique
+
+  value     String
+  valueJson Json?
+
+  type SettingType
+
+  category String?
+
+  description String?
+
+  isEditable Boolean @default(true)
+
+  isActive Boolean @default(true)
+
+  environment String?
+
+  updatedBy Int?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([category])
+  @@index([isActive])
+}
+
+enum SettingType {
+  STRING
+  NUMBER
+  BOOLEAN
+  JSON
+}
+
+model OutboxEvent {
+  id        Int      @id @default(autoincrement())
+  eventType String
+  payload   Json
+  status    String   @default("PENDING")
+  createdAt DateTime @default(now())
+  processedAt DateTime?
+
+  @@index([status])
+}
+
+model Payment {
+  id Int @id @default(autoincrement())
+
+  appointmentId Int @unique
+  appointment   Appointment @relation(fields: [appointmentId], references: [id])
+
+  patientId Int
+  patient   Patient @relation(fields: [patientId], references: [id])
+
+  amount Float
+  currency String @default("INR")
+
+  razorpayOrderId   String  @unique
+  razorpayPaymentId String? @unique
+  razorpaySignature String?
+
+  status PaymentStatus @default(PENDING)
+
+  errorMessage String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([razorpayOrderId])
+  @@index([patientId])
+}
+
+model User {
+  id                Int      @id @default(autoincrement())
+  name              String
+  email             String   @unique
+  password          String
+  verifyOtp         String?  @default("")
+  verifyOtpExpireAt BigInt   @default(0)
+  isAccountVerified Boolean  @default(false)
+  resetOtp          String?  @default("")
+  resetOtpExpireAt  BigInt   @default(0)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([email])
+}
+
+model KnowledgeDoc {
+  id          String   @id @default(cuid())
+  docId       String   @unique  // Our custom doc_timestamp_xxx ID
+  title       String
+  fileName    String
+  fileUrl     String?           // Optional: we store buffer, not URL
+  pagesCount  Int?
+  chunksCount Int?
+  metadata    Json?
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  adminLinks  AdminKnowledge[]
+
+  @@map("knowledge_docs")
+}
+
+// Junction: which admin uploaded which doc
+model AdminKnowledge {
+  id      Int    @id @default(autoincrement())
+
+  adminId Int
+  docId   String // references KnowledgeDoc.docId
+
+  doc     KnowledgeDoc @relation(fields: [docId], references: [docId])
+
+  createdAt DateTime @default(now())
+
+  @@unique([adminId, docId])
+  @@index([adminId])
+  @@map("admin_knowledge")
+}
+

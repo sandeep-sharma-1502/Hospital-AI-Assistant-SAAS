@@ -1,0 +1,60 @@
+@import "tailwindcss";
+
+@theme {
+  --color-bg-main: var(--bg-main);
+  --color-card: var(--card);
+  --color-text-primary: var(--text-primary);
+  --color-text-secondary: var(--text-secondary);
+  --color-border-subtle: var(--border-subtle);
+  --color-input-bg: var(--input-bg);
+}
+
+@layer utilities {
+  .animate-ping-fast {
+    animation: ping 1s cubic-bezier(0,0,.2,1) infinite;
+  }
+}
+
+@layer base {
+  /* 1. Global / Admin Variables (Redux controlled) */
+  :root {
+    --bg-main: #f8fafc;
+    --card: #ffffff;
+    --text-primary: #0f172a;
+    --text-secondary: #64748b;
+    --border-subtle: #e2e8f0;
+    --input-bg: #ffffff;
+  }
+
+  .dark {
+    --bg-main: #020617;
+    --card: #0f172a;
+    --text-primary: #f8fafc;
+    --text-secondary: #94a3b8;
+    --border-subtle: #1e293b;
+    --input-bg: #1e293b;
+  }
+
+  /* 2. Assistant ISOLATION (Isse Admin ka koi lena-dena nahi) */
+  .assistant-scope {
+    --bg-main: #f8fafc !important;
+    --card: #ffffff !important;
+    --text-primary: #0f172a !important;
+    --text-secondary: #64748b !important;
+    --border-subtle: #e2e8f0 !important;
+    --input-bg: #ffffff !important;
+  }
+
+  .assistant-scope.dark-mode-active {
+    --bg-main: #020617 !important;
+    --card: #0f172a !important;
+    --text-primary: #f8fafc !important;
+    --text-secondary: #94a3b8 !important;
+    --border-subtle: #1e293b !important;
+    --input-bg: #1e293b !important;
+  }
+
+  body {
+    @apply bg-[var(--bg-main)] text-[var(--text-primary)] transition-colors duration-300;
+  }
+}
